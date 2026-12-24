@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="am">
+<html lang="ti">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ኮብራ (Cobra) — Admin</title>
+  <title>ኮብራ (Cobra) — ናይ ፅዕነት ትራንስፖርት</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,6 +26,11 @@
       50% { opacity: 0.4; transform: scale(1.25); }
     }
     .live-dot { animation: livePulse 1.6s infinite ease-in-out; }
+    @keyframes highlightFlash {
+      0% { box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.45); border-color: #d97706; background-color: #fffbeb; }
+      100% { box-shadow: none; border-color: #e2e8f0; background-color: #ffffff; }
+    }
+    .highlight-new-job { animation: highlightFlash 2.4s ease-out forwards; }
     .cbe-pill {
       display: inline-flex; align-items: center; gap: 6px;
       background: #f0fdf4; border: 1px solid #bbf7d0; color: #065f46;
@@ -36,584 +41,109 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- Toast -->
-  <div id="copy-toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-extrabold shadow-xl border border-emerald-400/50"></div>
+  <div id="app-toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-extrabold shadow-xl border border-emerald-400/50"></div>
 
-  <!-- ==================== LOGIN SCREEN ==================== -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-slate-900">
-    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-emerald-700 overflow-hidden">
-      <div class="bg-[#064e3b] text-white px-5 py-5 text-center border-b-2 border-[#d97706]">
-        <div class="text-3xl mb-1.5">🛡️</div>
-        <h1 class="text-lg font-extrabold">ኮብራ Admin</h1>
-        <p class="text-[11px] text-emerald-200 font-semibold mt-0.5">Owner Login</p>
+  <!-- ==================== FULL BLOCK OVERLAY (REAL-TIME LOCK) ==================== -->
+  <div id="blocked-overlay" class="hidden fixed inset-0 z-[55] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl border-4 border-red-500 shadow-2xl overflow-hidden text-center">
+      <div class="bg-red-600 text-white px-6 py-5">
+        <div class="text-5xl mb-2">🚫</div>
+        <h2 class="text-xl font-extrabold">መለያኹም ታግዱ ኣሎ!</h2>
+        <p class="text-xs text-red-100 font-bold mt-1">ብኣድሚን ናይ ኮብራ (Cobra) ተኣጊዱ</p>
       </div>
-
-      <form id="login-form" class="p-5 space-y-3.5">
-        <div>
-          <label for="admin-email" class="block text-xs font-extrabold text-slate-700 mb-1">ኢሜይል</label>
-          <input id="admin-email" type="email" required placeholder="nellyanderson253@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:border-[#065f46]" />
+      <div class="p-6 space-y-4">
+        <div class="rounded-2xl bg-red-50 border border-red-200 p-3.5 text-sm font-extrabold text-red-900">
+          ምኽንያት: <span id="blocked-overlay-reason">ክፍያ/ስርዓት ኣይተረጋገፀን</span>
         </div>
-        <div>
-          <label for="admin-password" class="block text-xs font-extrabold text-slate-700 mb-1">የይለፍ ቃል</label>
-          <input id="admin-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:border-[#065f46]" />
+        <p class="text-xs font-bold text-slate-600">
+          ክሳብ ኣድሚን ዝኸፍቶ ምፅሓፍ፣ ፅዕነት ምልኣኽ ወይ ፅዕነት ምውሳድ ኣይትኽእሉን። ንምፍታሕ በዚ ታሕቲ ዘሎ ኣካውንት ንግድ ባንክ ክፍያ ፈፂምኩም ኣድሚን ኣዘራርቡ።
+        </p>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-[#065f46]">
+          CBE: <span class="select-all">1000399839479</span> (ወልደብርሃን አዛዝ)
+          <button type="button" onclick="copyText('1000399839479')" class="underline ml-2">ኮፒ</button>
         </div>
-
-        <div id="login-error" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-extrabold"></div>
-
-        <button id="login-btn" type="submit" class="tap-btn w-full py-2.5 px-4 rounded-xl bg-[#065f46] hover:bg-[#047857] text-white font-extrabold text-sm shadow-sm">
-          ግባ
+        <button type="button" onclick="promptUserPhoneCheck()" class="tap-btn w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">
+          ካልእ ስልኪ ቁፅሪ ኣረጋግፅ
         </button>
-      </form>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== ADMIN DASHBOARD ==================== -->
-  <div id="admin-app" class="hidden flex-1 flex flex-col">
-    <header class="sticky top-0 z-30 bg-[#064e3b]/95 backdrop-blur text-white border-b-2 border-[#d97706] shadow-md">
-      <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-emerald-700/80 border border-amber-400/70 flex items-center justify-center text-lg shrink-0">🛡️</div>
-          <div class="truncate">
-            <h1 class="text-base sm:text-lg font-extrabold leading-none">ኮብራ Admin</h1>
-            <p id="admin-user-email" class="text-[10px] text-emerald-200 font-semibold mt-0.5 truncate"></p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/30 text-[11px] font-extrabold">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
-            Live
-          </span>
-          <button type="button" onclick="logoutAdmin()" class="tap-btn px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold">
-            ውጣ
-          </button>
+  <!-- ==================== COMPACT HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-[#064e3b]/95 backdrop-blur text-white border-b-2 border-[#d97706] shadow-md">
+    <div class="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-700/80 border border-amber-400/70 flex items-center justify-center text-lg shrink-0">🐍</div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-extrabold leading-none">ኮብራ</h1>
+          <p class="text-[10px] text-emerald-200 font-semibold mt-0.5 truncate">ናይ ፅዕነት መራኸቢ</p>
         </div>
       </div>
 
-      <!-- 4 Navigation Tabs -->
-      <nav class="max-w-5xl mx-auto px-3 sm:px-4 pb-2.5">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-emerald-950/75 p-1 rounded-xl">
-          <button id="tab-events" onclick="switchAdminTab('events')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-[#065f46] shadow-sm flex items-center justify-center gap-1">
-            <span>🔔</span><span>ጥያቄዎች</span>
-            <span id="count-events" class="px-1.5 py-0.2 rounded-full bg-[#d97706] text-white text-[10px]">0</span>
-          </button>
-          <button id="tab-jobs" onclick="switchAdminTab('jobs')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold text-emerald-100 hover:bg-emerald-800/60 flex items-center justify-center gap-1">
-            <span>📦</span><span>ጭነቶች</span>
-            <span id="count-jobs" class="px-1.5 py-0.2 rounded-full bg-emerald-200 text-slate-900 text-[10px]">0</span>
-          </button>
-          <button id="tab-drivers" onclick="switchAdminTab('drivers')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold text-emerald-100 hover:bg-emerald-800/60 flex items-center justify-center gap-1">
-            <span>🚛</span><span>ሹፌሮች</span>
-            <span id="count-drivers" class="px-1.5 py-0.2 rounded-full bg-amber-200 text-slate-900 text-[10px]">0</span>
-          </button>
-          <button id="tab-shippers" onclick="switchAdminTab('shippers')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold text-emerald-100 hover:bg-emerald-800/60 flex items-center justify-center gap-1">
-            <span>👤</span><span>ባለ ጭነቶች</span>
-            <span id="count-shippers" class="px-1.5 py-0.2 rounded-full bg-teal-200 text-slate-900 text-[10px]">0</span>
-          </button>
-        </div>
-      </nav>
-    </header>
+      <div id="connection-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/30 text-[11px] font-extrabold shrink-0">
+        <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-400 live-dot"></span>
+        <span id="connection-text">ይራኸብ...</span>
+      </div>
+    </div>
 
-    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-4 space-y-4">
+    <!-- 4 Navigation Tabs -->
+    <nav class="max-w-4xl mx-auto px-3 sm:px-4 pb-2.5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-emerald-950/75 p-1 rounded-xl">
+        <button id="tab-post" type="button" onclick="switchTab('post')" class="tap-btn py-2 px-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 bg-white text-[#065f46] shadow-sm">
+          <span>📦</span><span>ሓድሽ ፅዕነት</span>
+        </button>
+        <button id="tab-feed" type="button" onclick="switchTab('feed')" class="tap-btn py-2 px-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 text-emerald-100 hover:bg-emerald-800/60">
+          <span>🚛</span><span>ዝተለጠፉ</span>
+          <span id="tab-job-count" class="px-1.5 py-0.2 rounded-full bg-[#d97706] text-white text-[10px]">0</span>
+        </button>
+        <button id="tab-drivers" type="button" onclick="switchTab('drivers')" class="tap-btn py-2 px-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 text-emerald-100 hover:bg-emerald-800/60">
+          <span>🚘</span><span>በዓል መኪና</span>
+          <span id="tab-driver-count" class="px-1.5 py-0.2 rounded-full bg-emerald-200 text-slate-950 text-[10px]">0</span>
+        </button>
+        <button id="tab-shippers" type="button" onclick="switchTab('shippers')" class="tap-btn py-2 px-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 text-emerald-100 hover:bg-emerald-800/60">
+          <span>👤</span><span>በዓል ፅዕነት</span>
+          <span id="tab-shipper-count" class="px-1.5 py-0.2 rounded-full bg-teal-200 text-slate-950 text-[10px]">0</span>
+        </button>
+      </div>
+    </nav>
+  </header>
 
-      <!-- Compact CBE & Fee Strip -->
-      <div class="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap gap-1 text-[10px] font-extrabold text-slate-600">
-          <span class="px-2 py-0.5 rounded bg-slate-100">🏍️ 50</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100">🛺 100</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100">🚐 200</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100">🚚 300</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100">🚛 400</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100">🚜 500</span>
-          <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800">📦 50/50</span>
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-4">
+
+    <!-- Real-Time User Status Banner (Warning / Blocked) -->
+    <div id="user-status-banner" class="hidden rounded-2xl border-2 px-4 py-3 text-xs sm:text-sm font-extrabold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+      <div id="user-status-text"></div>
+      <button type="button" onclick="promptUserPhoneCheck()" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 border border-slate-300 text-xs">ስልኪ ቀይር</button>
+    </div>
+
+    <!-- ==================== TAB 1: POST A LOAD ==================== -->
+    <section id="section-post" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden animate-in">
+      <div class="px-4 py-3 bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📦</span>
+          <h2 class="text-sm sm:text-base font-extrabold text-[#065f46]">ሓድሽ ፅዕነት ልኣኽ</h2>
         </div>
-        <span class="cbe-pill">
-          CBE 1000399839479
-          <button type="button" onclick="copyPhone('1000399839479', 'CBE')" class="underline">Copy</button>
-        </span>
+        <span id="shipper-fee-badge" class="px-2.5 py-0.5 rounded-full bg-[#0f766e] text-white text-[11px] font-extrabold">50/50</span>
       </div>
 
-      <!-- TAB 1: LIVE CLAIM EVENTS -->
-      <section id="sec-events" class="space-y-3 animate-in">
-        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-extrabold text-slate-900">የሹፌር ጥያቄዎች (Live)</h2>
-          <select id="event-filter" onchange="renderEvents()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold">
-            <option value="all">ሁሉም</option>
-            <option value="claim_requested">ኣነ ክወስዶ እየ</option>
-            <option value="agreed">ተስማሚዕና</option>
-            <option value="disagreed">ኣይተስማዕናን</option>
-          </select>
-        </div>
-        <div id="events-list" class="space-y-2.5"></div>
-      </section>
-
-      <!-- TAB 2: ALL JOBS -->
-      <section id="sec-jobs" class="hidden space-y-3 animate-in">
-        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3">
-          <h2 class="text-sm font-extrabold text-slate-900">የተለጠፉ ጭነቶች</h2>
-        </div>
-        <div id="jobs-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </section>
-
-      <!-- TAB 3: ALL DRIVERS -->
-      <section id="sec-drivers" class="hidden space-y-3 animate-in">
-        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-extrabold text-slate-900">ሹፌሮች</h2>
-          <div class="flex flex-wrap gap-2">
-            <input id="search-drivers" type="search" oninput="renderDrivers()" placeholder="🔍 ድለ..." class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" />
-            <select id="driver-filter" onchange="renderDrivers()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold">
-              <option value="all">ሁሉም</option>
-              <option value="active">✅ ንቁ</option>
-              <option value="warning">⚠️ Warning</option>
-              <option value="blocked">🚫 Blocked</option>
-            </select>
+      <form id="post-job-form" novalidate class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1.5">1. መኪና *</label>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            <button type="button" onclick="selectJobVehicle(this)" data-vehicle="ሞተር ሳይክል" data-icon="🏍️" class="job-vehicle-card tap-btn py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center gap-0.5"><span class="text-xl">🏍️</span><span class="font-extrabold text-[11px]">ሞተር ሳይክል</span></button>
+            <button type="button" onclick="selectJobVehicle(this)" data-vehicle="ባጃጅ" data-icon="🛺" class="job-vehicle-card tap-btn py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center gap-0.5"><span class="text-xl">🛺</span><span class="font-extrabold text-[11px]">ባጃጅ</span></button>
+            <button type="button" onclick="selectJobVehicle(this)" data-vehicle="ሃይስ" data-icon="🚐" class="job-vehicle-card tap-btn py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center gap-0.5"><span class="text-xl">🚐</span><span class="font-extrabold text-[11px]">ሃይስ</span></button>
+            <button type="button" onclick="selectJobVehicle(this)" data-vehicle="ኣይሱዙ" data-icon="🚚" class="job-vehicle-card tap-btn py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center gap-0.5"><span class="text-xl">🚚</span><span class="font-extrabold text-[11px]">ኣይሱዙ</span></button>
+            <button type="button" onclick="selectJobVehicle(this)" data-vehicle="ሲኖ ትራክ" data-icon="🚛" class="job-vehicle-card tap-btn py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center gap-0.5"><span class="text-xl">🚛</span><span class="font-extrabold text-[11px]">ሲኖ ትራክ</span></button>
+            <button type="button" onclick="selectJobVehicle(this)" data-vehicle="ተሳቢ" data-icon="🚜" class="job-vehicle-card tap-btn py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center gap-0.5"><span class="text-xl">🚜</span><span class="font-extrabold text-[11px]">ተሳቢ</span></button>
           </div>
         </div>
-        <div id="drivers-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </section>
 
-      <!-- TAB 4: ALL SHIPPERS -->
-      <section id="sec-shippers" class="hidden space-y-3 animate-in">
-        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-extrabold text-slate-900">ባለ ጭነቶች</h2>
-          <div class="flex flex-wrap gap-2">
-            <input id="search-shippers" type="search" oninput="renderShippers()" placeholder="🔍 ድለ..." class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" />
-            <select id="shipper-filter" onchange="renderShippers()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold">
-              <option value="all">ሁሉም</option>
-              <option value="active">✅ ንቁ</option>
-              <option value="warning">⚠️ Warning</option>
-              <option value="blocked">🚫 Blocked</option>
-            </select>
-          </div>
-        </div>
-        <div id="shippers-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </section>
-    </main>
-
-    <footer class="border-t border-slate-200 bg-white/80 py-2.5 px-4 text-center text-[11px] font-bold text-slate-500">
-      ኮብራ Admin • መቐለ
-    </footer>
-  </div>
-
-  <!-- ==================== FIREBASE ADMIN SCRIPT ==================== -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, onSnapshot, doc, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    const appId = 'cobra-app-44f95';
-    const OWNER_EMAIL = 'nellyanderson253@gmail.com';
-    const CBE_ACCOUNT_NUMBER = '1000399839479';
-    const CBE_ACCOUNT_HOLDER = 'ወልደብርሃን አዛዝ';
-    const VEHICLE_FEES = {
-      'ሞተር ሳይክል': 50, 'ባጃጅ': 100, 'ሃይስ': 200,
-      'ኣይሱዙ': 300, 'ሲኖ ትራክ': 400, 'ተሳቢ': 500
-    };
-    const SHIPPER_FEE = 100;
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyBDu0pE95Ex6Rat92JXQOYFCXJNr9lkjp8",
-      authDomain: "cobra-app-44f95.firebaseapp.com",
-      projectId: "cobra-app-44f95",
-      storageBucket: "cobra-app-44f95.firebasestorage.app",
-      messagingSenderId: "159996660219",
-      appId: "1:159996660219:web:0e4a183bf9924fa34ae35e",
-      measurementId: "G-V5Z8ZDBYMX"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-
-    let allEvents = [], allJobs = [], allDrivers = [], allShippers = [];
-    let unsubscribers = [], toastTimer = null;
-
-    function esc(s) {
-      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
-    function normText(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
-    function normPhone(p) { return String(p || '').replace(/\s+/g, '').trim(); }
-    function normPlate(pl) { return String(pl || '').replace(/\s+/g, '').trim().toUpperCase(); }
-
-    function sortAlpha(list) {
-      return [...list].sort((a, b) =>
-        String(a.name || '').trim().localeCompare(String(b.name || '').trim(), undefined, { sensitivity: 'base' })
-      );
-    }
-
-    function dedupeAndSortDrivers(rawList) {
-      const chrono = [...rawList].sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-      const seen = new Set(), unique = [];
-      for (const d of chrono) {
-        const key = `${normText(d.name)}|${normPhone(d.phone)}|${normPlate(d.plate)}`;
-        if (seen.has(key)) {
-          if (d.id) deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'drivers', d.id)).catch(() => {});
-          continue;
-        }
-        seen.add(key); unique.push(d);
-      }
-      return sortAlpha(unique);
-    }
-
-    function dedupeAndSortShippers(rawList) {
-      const chrono = [...rawList].sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-      const seen = new Set(), unique = [];
-      for (const s of chrono) {
-        const key = `${normText(s.name)}|${normPhone(s.phone)}`;
-        if (seen.has(key)) {
-          if (s.id) deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'shippers', s.id)).catch(() => {});
-          continue;
-        }
-        seen.add(key); unique.push(s);
-      }
-      return sortAlpha(unique);
-    }
-
-    function fmtTime(ms) {
-      if (!ms) return '';
-      try {
-        return new Date(ms).toLocaleString('en-GB', {
-          day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
-        });
-      } catch { return ''; }
-    }
-
-    window.copyPhone = async function(phone, label) {
-      const value = String(phone || '').trim();
-      if (!value) return;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(value);
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = value; ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-        }
-        showToast((label ? label + ': ' : '') + value + ' Copied');
-      } catch {
-        prompt('Copy:', value);
-      }
-    };
-
-    window.sendShipperPhoneToDriver = async function(eventId, shipperPhone, driverPhone) {
-      const phoneToSend = String(shipperPhone || '').trim();
-      if (!eventId || !phoneToSend) return showToast('ስልክ አልተገኘም።');
-      try {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'claim_events', eventId), {
-          adminSentPhone: phoneToSend,
-          adminSentToDriverPhone: String(driverPhone || '').trim(),
-          sentAtMs: Date.now()
-        });
-        showToast('📩 ተልኳል: ' + phoneToSend);
-      } catch (e) {
-        alert('Error: ' + e.message);
-      }
-    };
-
-    window.sendSmsToDriver = async function(eventId, driverPhone, shipperName, shipperPhone, jobRoute) {
-      const dPhone = String(driverPhone || '').replace(/\s+/g, '').trim();
-      const sPhone = String(shipperPhone || '').trim();
-      const route = String(jobRoute || '').trim();
-      const sName = String(shipperName || '').trim();
-      if (!dPhone || !sPhone) return showToast('ስልክ አልተገኘም።');
-      const message = `ሰላም! ካብ ኮብራ (Cobra) እዩ። ናይቲ "ኣነ ክወስዶ እየ" ዝበልካዮ ፅዕነት${route ? ' (' + route + ')' : ''} ናይ በዓል ፅዕነት${sName ? ' (' + sName + ')' : ''} ስልኪ ቁፅሪ: ${sPhone} እዩ።`;
-      if (eventId) {
-        try {
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'claim_events', eventId), { smsOpenedAtMs: Date.now() });
-        } catch (_) {}
-      }
-      window.location.href = `sms:${dPhone}?body=${encodeURIComponent(message)}`;
-      showToast('💬 SMS ተዘጋጅቷል!');
-    };
-
-    function showToast(msg) {
-      const el = document.getElementById('copy-toast');
-      el.textContent = msg; el.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
-    }
-
-    function statusBadge(status, warningCount) {
-      const st = status || 'active', wc = Number(warningCount || 0);
-      if (st === 'blocked') return `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 text-[10px] font-extrabold">🚫 Blocked</span>`;
-      if (st === 'warning' || wc > 0) return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-extrabold">⚠️ Warn (${wc || 1})</span>`;
-      return `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">✅ Active</span>`;
-    }
-
-    window.switchAdminTab = function(tab) {
-      ['events','jobs','drivers','shippers'].forEach(t => {
-        const sec = document.getElementById('sec-' + t), btn = document.getElementById('tab-' + t);
-        if (t === tab) {
-          sec.classList.remove('hidden');
-          btn.className = 'tap-btn py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-[#065f46] shadow-sm flex items-center justify-center gap-1';
-        } else {
-          sec.classList.add('hidden');
-          btn.className = 'tap-btn py-2 px-2 rounded-lg text-xs font-extrabold text-emerald-100 hover:bg-emerald-800/60 flex items-center justify-center gap-1';
-        }
-      });
-    };
-
-    window.warnUser = async function(colName, id, currentCount) {
-      const reason = prompt('ምክንያት:', 'ክፍያ አልከፈለም');
-      if (reason === null) return;
-      try {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, id), {
-          status: 'warning', warningCount: Number(currentCount || 0) + 1,
-          blockReason: reason.trim() || 'ማስጠንቀቂያ', updatedAtMs: Date.now()
-        });
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-
-    window.blockUser = async function(colName, id) {
-      const reason = prompt('ምክንያት:', 'ታግዷል');
-      if (reason === null) return;
-      try {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, id), {
-          status: 'blocked', blockReason: reason.trim() || 'በአድሚን ታግዷል', updatedAtMs: Date.now()
-        });
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-
-    window.unblockUser = async function(colName, id) {
-      if (!confirm('ወደ ንቁ (Active) መመለስ?')) return;
-      try {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, id), {
-          status: 'active', blockReason: '', updatedAtMs: Date.now()
-        });
-      } catch (e) { alert('Error: ' + e.message); }
-    };
-
-    document.getElementById('login-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('admin-email').value.trim();
-      const pass = document.getElementById('admin-password').value;
-      const errEl = document.getElementById('login-error'), btn = document.getElementById('login-btn');
-      errEl.classList.add('hidden'); btn.disabled = true; btn.textContent = '...';
-      try { await signInWithEmailAndPassword(auth, email, pass); }
-      catch (err) {
-        errEl.textContent = 'ስህተት (' + err.code + ')';
-        errEl.classList.remove('hidden');
-      } finally { btn.disabled = false; btn.textContent = 'ግባ'; }
-    });
-
-    window.logoutAdmin = async function() {
-      unsubscribers.forEach(u => u && u()); unsubscribers = [];
-      await signOut(auth);
-    };
-
-    onAuthStateChanged(auth, (user) => {
-      const loginScreen = document.getElementById('login-screen'), appScreen = document.getElementById('admin-app');
-      if (user && user.email && user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
-        loginScreen.classList.add('hidden'); appScreen.classList.remove('hidden');
-        document.getElementById('admin-user-email').textContent = user.email;
-        subscribeAll();
-      } else {
-        loginScreen.classList.remove('hidden'); appScreen.classList.add('hidden');
-        if (user && (!user.email || user.email.toLowerCase() !== OWNER_EMAIL.toLowerCase())) {
-          const errEl = document.getElementById('login-error');
-          errEl.textContent = 'ለOwner ብቻ የተፈቀደ ነው።';
-          errEl.classList.remove('hidden');
-          signOut(auth);
-        }
-      }
-    });
-
-    function subscribeAll() {
-      unsubscribers.forEach(u => u && u()); unsubscribers = [];
-
-      unsubscribers.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'claim_events'), (snap) => {
-        allEvents = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-        document.getElementById('count-events').textContent = allEvents.length;
-        renderEvents();
-      }));
-
-      unsubscribers.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'jobs'), (snap) => {
-        allJobs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-        document.getElementById('count-jobs').textContent = allJobs.length;
-        renderJobs();
-      }));
-
-      unsubscribers.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'drivers'), (snap) => {
-        allDrivers = dedupeAndSortDrivers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        document.getElementById('count-drivers').textContent = allDrivers.length;
-        renderDrivers();
-      }));
-
-      unsubscribers.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'shippers'), (snap) => {
-        allShippers = dedupeAndSortShippers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        document.getElementById('count-shippers').textContent = allShippers.length;
-        renderShippers();
-      }));
-    }
-
-    window.deleteJob = async function(id) {
-      if (!confirm('ይህንን ጭነት መሰረዝ?')) return;
-      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'jobs', id));
-    };
-
-    window.renderEvents = function() {
-      const f = document.getElementById('event-filter').value;
-      const list = f === 'all' ? allEvents : allEvents.filter(e => e.eventType === f);
-      const container = document.getElementById('events-list');
-      if (!list.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500 font-bold">ምንም ጥያቄ የለም።</div>';
-        return;
-      }
-
-      container.innerHTML = list.map(ev => {
-        const badgeColor = ev.eventType === 'agreed'
-          ? 'bg-emerald-100 text-emerald-900'
-          : ev.eventType === 'disagreed' ? 'bg-red-100 text-red-900' : 'bg-amber-100 text-amber-900';
-        const dFee = ev.driverFee || VEHICLE_FEES[ev.jobVehicle] || 100;
-        const sentBadge = ev.adminSentPhone ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">✅ ${esc(ev.adminSentPhone)}</span>` : '';
-
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <div class="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
-                <span class="px-2.5 py-0.5 rounded-full ${badgeColor}">${esc(ev.statusLabel || ev.eventType)}</span>
-                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${dFee} ብር • 50/50</span>
-                ${sentBadge}
-              </div>
-              <span class="text-[11px] font-bold text-slate-400">${esc(fmtTime(ev.createdAtMs))}</span>
-            </div>
-            <div class="text-xs font-extrabold text-slate-800">
-              ${esc(ev.jobCity)} • ${esc(ev.jobVehicle)} • ${esc(ev.jobRoute)}
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="font-extrabold text-amber-950 truncate">🚚 ${esc(ev.driverName || '-')}</div>
-                  <div class="font-bold text-amber-900">${esc(ev.driverPhone || '-')}</div>
-                </div>
-                ${ev.driverPhone ? `<button type="button" onclick="copyPhone('${esc(ev.driverPhone)}', 'Driver')" class="px-2.5 py-1.5 rounded-lg bg-[#d97706] text-white text-[11px] font-extrabold shrink-0">Copy</button>` : ''}
-              </div>
-              <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="font-extrabold text-emerald-950 truncate">👤 ${esc(ev.shipperName || '-')}</div>
-                  <div class="font-bold text-emerald-900">${esc(ev.shipperPhone || '-')}</div>
-                </div>
-                <div class="flex gap-1 shrink-0">
-                  ${ev.shipperPhone ? `<button type="button" onclick="copyPhone('${esc(ev.shipperPhone)}', 'Shipper')" class="px-2 py-1.5 rounded-lg bg-[#065f46] text-white text-[10px] font-extrabold">Copy</button>` : ''}
-                  ${ev.shipperPhone ? `<button type="button" onclick="sendShipperPhoneToDriver('${esc(ev.id)}', '${esc(ev.shipperPhone)}', '${esc(ev.driverPhone || '')}')" class="px-2 py-1.5 rounded-lg bg-sky-700 text-white text-[10px] font-extrabold">ላክ</button>` : ''}
-                  ${(ev.shipperPhone && ev.driverPhone) ? `<button type="button" onclick="sendSmsToDriver('${esc(ev.id)}', '${esc(ev.driverPhone)}', '${esc(ev.shipperName || '')}', '${esc(ev.shipperPhone)}', '${esc(ev.jobRoute || '')}')" class="px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-[10px] font-extrabold">SMS</button>` : ''}
-                </div>
-              </div>
-            </div>
-            ${ev.driverNote ? `<p class="text-[11px] font-semibold text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg">💬 ${esc(ev.driverNote)}</p>` : ''}
-          </div>
-        `;
-      }).join('');
-    };
-
-    function renderJobs() {
-      const el = document.getElementById('jobs-list');
-      if (!allJobs.length) {
-        el.innerHTML = '<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500 font-bold">ምንም ጭነት የለም።</div>';
-        return;
-      }
-      el.innerHTML = allJobs.map(j => {
-        const dFee = j.driverFee || VEHICLE_FEES[j.vehicle] || 100;
-        return `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 shadow-sm">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#065f46] font-extrabold">${esc(j.vehicleIcon || '🚛')} ${esc(j.vehicle)} • ${dFee} ብር</span>
-            <button type="button" onclick="deleteJob('${esc(j.id)}')" class="text-[11px] font-extrabold text-red-600 hover:underline">ሰርዝ</button>
-          </div>
-          <div class="text-xs font-extrabold text-slate-900">${esc(j.city)} • ${esc(j.pickup)} → ${esc(j.dropoff)}</div>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-xs">
-            <div class="min-w-0">
-              <div class="font-extrabold truncate">👤 ${esc(j.name)}</div>
-              <div class="font-bold text-[#065f46]">${esc(j.phone)}</div>
-            </div>
-            ${j.phone ? `<button type="button" onclick="copyPhone('${esc(j.phone)}', '${esc(j.name)}')" class="px-2.5 py-1 rounded-lg bg-[#065f46] text-white text-[11px] font-extrabold shrink-0">Copy</button>` : ''}
-          </div>
-        </div>
-      `}).join('');
-    }
-
-    window.renderDrivers = function() {
-      const f = document.getElementById('driver-filter').value;
-      const q = normText(document.getElementById('search-drivers')?.value || '');
-      const list = allDrivers.filter(d => {
-        const matchStatus = f === 'all' || (d.status || 'active') === f;
-        const matchQuery = !q || normText(d.name).includes(q) || normPhone(d.phone).includes(q) || normText(d.plate).includes(q) || normText(d.city).includes(q);
-        return matchStatus && matchQuery;
-      });
-      const el = document.getElementById('drivers-list');
-      if (!list.length) {
-        el.innerHTML = '<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500 font-bold">ምንም ሹፌር የለም።</div>';
-        return;
-      }
-      el.innerHTML = list.map((d, idx) => {
-        const st = d.status || 'active', wc = Number(d.warningCount || 0);
-        const fee = d.serviceFee || VEHICLE_FEES[d.vehicle] || 100;
-        const borderCls = st === 'blocked' ? 'border-red-300 bg-red-50/30' : st === 'warning' ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200';
-        return `
-        <div class="bg-white rounded-2xl border ${borderCls} p-3.5 space-y-2.5 shadow-sm">
-          <div class="flex items-start justify-between gap-2 text-xs">
-            <div class="min-w-0 space-y-0.5">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-extrabold text-slate-900 truncate">${idx + 1}. ${esc(d.name)}</span>
-                ${statusBadge(st, wc)}
-              </div>
-              <div class="text-[11px] font-bold text-slate-500">${esc(d.vehicle)} (${fee}) • ${esc(d.city)} • ${esc(d.plate)}</div>
-              <div class="font-extrabold text-[#065f46]">${esc(d.phone)}</div>
-              ${d.blockReason ? `<div class="text-[10px] font-bold text-red-700">${esc(d.blockReason)}</div>` : ''}
-            </div>
-            ${d.phone ? `<button type="button" onclick="copyPhone('${esc(d.phone)}', '${esc(d.name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#d97706] text-white text-[11px] font-extrabold shrink-0">Copy</button>` : ''}
-          </div>
-          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
-            <button type="button" onclick="warnUser('drivers', '${esc(d.id)}', ${wc})" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-extrabold">Warn</button>
-            ${st !== 'blocked'
-              ? `<button type="button" onclick="blockUser('drivers', '${esc(d.id)}')" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold">Block</button>`
-              : `<button type="button" onclick="unblockUser('drivers', '${esc(d.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-extrabold">Unblock</button>`
-            }
-            ${st === 'warning' ? `<button type="button" onclick="unblockUser('drivers', '${esc(d.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">Active</button>` : ''}
-          </div>
-        </div>
-      `}).join('');
-    };
-
-    window.renderShippers = function() {
-      const f = document.getElementById('shipper-filter').value;
-      const q = normText(document.getElementById('search-shippers')?.value || '');
-      const list = allShippers.filter(s => {
-        const matchStatus = f === 'all' || (s.status || 'active') === f;
-        const matchQuery = !q || normText(s.name).includes(q) || normPhone(s.phone).includes(q) || normText(s.city).includes(q);
-        return matchStatus && matchQuery;
-      });
-      const el = document.getElementById('shippers-list');
-      if (!list.length) {
-        el.innerHTML = '<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500 font-bold">ምንም ባለ ጭነት የለም።</div>';
-        return;
-      }
-      el.innerHTML = list.map((s, idx) => {
-        const st = s.status || 'active', wc = Number(s.warningCount || 0);
-        const borderCls = st === 'blocked' ? 'border-red-300 bg-red-50/30' : st === 'warning' ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200';
-        return `
-        <div class="bg-white rounded-2xl border ${borderCls} p-3.5 space-y-2.5 shadow-sm">
-          <div class="flex items-start justify-between gap-2 text-xs">
-            <div class="min-w-0 space-y-0.5">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="font-extrabold text-slate-900 truncate">${idx + 1}. ${esc(s.name)}</span>
-                ${statusBadge(st, wc)}
-              </div>
-              <div class="text-[11px] font-bold text-slate-500">${esc(s.city)} • ${esc(s.address)} • 50/50</div>
-              <div class="font-extrabold text-[#065f46]">${esc(s.phone)}</div>
-              ${s.blockReason ? `<div class="text-[10px] font-bold text-red-700">${esc(s.blockReason)}</div>` : ''}
-            </div>
-            ${s.phone ? `<button type="button" onclick="copyPhone('${esc(s.phone)}', '${esc(s.name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#065f46] text-white text-[11px] font-extrabold shrink-0">Copy</button>` : ''}
-          </div>
-          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
-            <button type="button" onclick="warnUser('shippers', '${esc(s.id)}', ${wc})" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-extrabold">Warn</button>
-            ${st !== 'blocked'
-              ? `<button type="button" onclick="blockUser('shippers', '${esc(s.id)}')" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold">Block</button>`
-              : `<button type="button" onclick="unblockUser('shippers', '${esc(s.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-extrabold">Unblock</button>`
-            }
-            ${st === 'warning' ? `<button type="button" onclick="unblockUser('shippers', '${esc(s.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">Active</button>` : ''}
-          </div>
-        </div>
-      `}).join('');
-    };
-  </script>
-</body>
-</html>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1.5">2. ፅዕነት *</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="selectJobLoad(this)" data-load="ኣቑሑት ገዛ" data-icon="🛋️" class="job-load-card tap-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-extrabold">🛋️ ገዛ</button>
+              <button type="button" onclick="selectJobLoad(this)" data-load="ኣቑሑት ንግዲ" data-icon="📦" class="job-load-card tap-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-extrabold">📦 ንግዲ</button>
+              <button type="button" onclick="selectJobLoad(this)" data-load="ኣቑሑት ህንፃ" data-icon="🧱" class="job-load-card tap-btn px-2.5 py-1.5 rounded
