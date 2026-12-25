@@ -89,9 +89,9 @@
         </div>
       </div>
 
-      <!-- 4 Navigation Tabs -->
+      <!-- 5 Navigation Tabs -->
       <nav class="max-w-5xl mx-auto px-3 sm:px-4 pb-2.5">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-emerald-950/75 p-1 rounded-xl">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-1 bg-emerald-950/75 p-1 rounded-xl">
           <button id="tab-events" onclick="switchAdminTab('events')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold bg-white text-[#065f46] shadow-sm flex items-center justify-center gap-1">
             <span>🔔</span><span>ጥያቄዎች</span>
             <span id="count-events" class="px-1.5 py-0.2 rounded-full bg-[#d97706] text-white text-[10px]">0</span>
@@ -107,6 +107,10 @@
           <button id="tab-shippers" onclick="switchAdminTab('shippers')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold text-emerald-100 hover:bg-emerald-800/60 flex items-center justify-center gap-1">
             <span>👤</span><span>ባለ ጭነቶች</span>
             <span id="count-shippers" class="px-1.5 py-0.2 rounded-full bg-teal-200 text-slate-900 text-[10px]">0</span>
+          </button>
+          <button id="tab-sms" onclick="switchAdminTab('sms')" class="tap-btn py-2 px-2 rounded-lg text-xs font-extrabold text-emerald-100 hover:bg-emerald-800/60 flex items-center justify-center gap-1">
+            <span>📩</span><span>SMS</span>
+            <span id="count-sms" class="px-1.5 py-0.2 rounded-full bg-sky-200 text-slate-900 text-[10px]">0</span>
           </button>
         </div>
       </nav>
@@ -186,6 +190,18 @@
         </div>
         <div id="shippers-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </section>
+
+      <!-- TAB 5: SMS LOGS (MacroDroid) -->
+      <section id="sec-sms" class="hidden space-y-3 animate-in">
+        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">የገቡ SMS መልዕክቶች (Live)</h2>
+            <p class="text-[11px] font-bold text-slate-500">Path: artifacts/cobra-app-44f95/public/data/sms_logs</p>
+          </div>
+          <input id="search-sms" type="search" oninput="renderSms()" placeholder="🔍 ቁጥር ወይም ጽሑፍ..." class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" />
+        </div>
+        <div id="sms-list" class="space-y-2.5"></div>
+      </section>
     </main>
 
     <footer class="border-t border-slate-200 bg-white/80 py-2.5 px-4 text-center text-[11px] font-bold text-slate-500">
@@ -201,13 +217,10 @@
 
     const appId = 'cobra-app-44f95';
     const OWNER_EMAIL = 'nellyanderson253@gmail.com';
-    const CBE_ACCOUNT_NUMBER = '1000399839479';
-    const CBE_ACCOUNT_HOLDER = 'ወልደብርሃን አዛዝ';
     const VEHICLE_FEES = {
       'ሞተር ሳይክል': 50, 'ባጃጅ': 100, 'ሃይስ': 200,
       'ኣይሱዙ': 300, 'ሲኖ ትራክ': 400, 'ተሳቢ': 500
     };
-    const SHIPPER_FEE = 100;
 
     const firebaseConfig = {
       apiKey: "AIzaSyBDu0pE95Ex6Rat92JXQOYFCXJNr9lkjp8",
@@ -223,7 +236,7 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    let allEvents = [], allJobs = [], allDrivers = [], allShippers = [];
+    let allEvents = [], allJobs = [], allDrivers = [], allShippers = [], allSms = [];
     let unsubscribers = [], toastTimer = null;
 
     function esc(s) {
@@ -271,7 +284,7 @@
       if (!ms) return '';
       try {
         return new Date(ms).toLocaleString('en-GB', {
-          day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
+          day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'
         });
       } catch { return ''; }
     }
@@ -339,7 +352,7 @@
     }
 
     window.switchAdminTab = function(tab) {
-      ['events','jobs','drivers','shippers'].forEach(t => {
+      ['events','jobs','drivers','shippers','sms'].forEach(t => {
         const sec = document.getElementById('sec-' + t), btn = document.getElementById('tab-' + t);
         if (t === tab) {
           sec.classList.remove('hidden');
@@ -442,11 +455,57 @@
         document.getElementById('count-shippers').textContent = allShippers.length;
         renderShippers();
       }));
+
+      unsubscribers.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'sms_logs'), (snap) => {
+        allSms = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAtMs || b.timestamp || 0) - (a.createdAtMs || a.timestamp || 0));
+        document.getElementById('count-sms').textContent = allSms.length;
+        renderSms();
+      }));
     }
 
     window.deleteJob = async function(id) {
       if (!confirm('ይህንን ጭነት መሰረዝ?')) return;
       await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'jobs', id));
+    };
+
+    window.deleteSms = async function(id) {
+      if (!confirm('ይህንን SMS መሰረዝ?')) return;
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'sms_logs', id));
+    };
+
+    window.renderSms = function() {
+      const q = normText(document.getElementById('search-sms')?.value || '');
+      const list = allSms.filter(m => {
+        if (!q) return true;
+        const sender = normText(m.sender || m.phone || m.from || '');
+        const body = normText(m.body || m.message || m.text || '');
+        return sender.includes(q) || body.includes(q);
+      });
+      const el = document.getElementById('sms-list');
+      if (!list.length) {
+        el.innerHTML = '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500 font-bold">ምንም SMS አልተመዘገበም።</div>';
+        return;
+      }
+      el.innerHTML = list.map(m => {
+        const sender = m.sender || m.phone || m.from || 'Unknown';
+        const body = m.body || m.message || m.text || '';
+        const ms = m.createdAtMs || m.timestamp || 0;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 font-extrabold">📱 ${esc(sender)}</span>
+                <span class="text-[11px] font-bold text-slate-400">${esc(fmtTime(ms))}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyPhone('${esc(sender)}', 'SMS')" class="px-2 py-1 rounded-lg bg-[#065f46] text-white text-[10px] font-extrabold">Copy</button>
+                <button type="button" onclick="deleteSms('${esc(m.id)}')" class="text-[11px] font-extrabold text-red-600 hover:underline">ሰርዝ</button>
+              </div>
+            </div>
+            <div class="text-xs font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">${esc(body)}</div>
+          </div>
+        `;
+      }).join('');
     };
 
     window.renderEvents = function() {
